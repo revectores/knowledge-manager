@@ -7,6 +7,12 @@ base name and differ only by a trailing "-<lang>" suffix, e.g.
 but treated as ONE search-index entry (via its "langs" map, see
 note_index.build_index) and get a language switcher on the page (see
 server.py's inject_toc).
+
+Which language a reader sees is a single choice for the whole knowledge base
+rather than a per-note one — see "One language, chosen once" in AGENTS.md. The
+codes here are what that choice is expressed in, and LANG_PRIORITY is both the
+order the switch is offered in and the fallback for a note that has no version
+in the chosen language.
 """
 
 from __future__ import annotations

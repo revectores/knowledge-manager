@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>笔记知识库</title>
+  <script src="/assets/i18n.js" defer></script>
   <style>
     /* The same palette and serif column as paper-notes (8035) and as the notes
        this page opens — see assets/style.css, which carries the note-side copy.
@@ -48,6 +49,11 @@
     #tree-filter:focus{outline:none;border-color:var(--accent)}
     #tree-filter::placeholder{color:var(--muted);opacity:.7}
     #tree-scroll{flex:1;overflow-y:auto;padding:0 .5rem 1.5rem}
+    /* The tree takes focus so the arrow keys can drive it. The bar on the
+       inner edge is the only cue that keystrokes now land here rather than
+       in the search box. */
+    #tree-scroll:focus{outline:none}
+    #tree-scroll:focus-visible{outline:none;box-shadow:inset 2px 0 0 var(--accent)}
     .tree-node{user-select:none}
     .tree-row{
       display:flex;align-items:center;gap:.2rem;
@@ -122,15 +128,125 @@
     .crumb-link{cursor:pointer}
     .crumb-link:hover{color:var(--accent);text-decoration:underline}
     .snippet{font-size:.82rem;color:var(--muted);line-height:1.6}
-    .lang-links{display:inline-flex;gap:.3rem;margin-left:.4rem;
-      vertical-align:middle}
-    .lang-link{
-      font-size:.68rem;font-weight:400;color:var(--muted);
-      background:var(--chip-bg);border-radius:999px;
-      padding:.05rem .55rem;text-decoration:none;white-space:nowrap;
+    /* One switch for the whole knowledge base, in the header rather than a pair
+       of chips on every bilingual row. Hidden entirely when the store holds
+       nothing to switch between. */
+    #lang-switch{display:none;gap:.25rem;margin-left:auto}
+    #lang-switch.on{display:inline-flex}
+    .lang-btn{
+      font:inherit;font-size:.72rem;color:var(--muted);
+      background:var(--card-bg);border:1px solid var(--border);
+      border-radius:999px;padding:.1rem .65rem;cursor:pointer;
+      white-space:nowrap;
     }
-    .lang-link:hover{color:var(--accent)}
+    .lang-btn:hover{color:var(--accent);border-color:var(--accent)}
+    .lang-btn.active{color:#fff;background:var(--accent);border-color:var(--accent)}
     mark{background:var(--mark);color:inherit;border-radius:2px;padding:0 1px}
+
+    /* ── Write a note ──
+       Folded away until asked for: the knowledge base is for reading, and a
+       form standing open on every visit says otherwise. */
+    #write-btn{
+      font:inherit;font-size:.78rem;color:var(--muted);
+      background:var(--card-bg);border:1px solid var(--border);
+      border-radius:6px;padding:.15rem .6rem;cursor:pointer;
+    }
+    #write-btn:hover{color:var(--accent);border-color:var(--accent)}
+    #write-btn.on{color:#fff;background:var(--accent);border-color:var(--accent)}
+    /* A dialog rather than a strip in the column: the form is a detour from
+       reading, and the page underneath should stay where it was. */
+    #write-backdrop{position:fixed;inset:0;z-index:500;display:none;
+      background:rgba(0,0,0,.34)}
+    #write-backdrop.on{display:block}
+    #write{
+      position:fixed;z-index:501;top:50%;left:50%;transform:translate(-50%,-50%);
+      width:min(34rem,92vw);max-height:86vh;overflow-y:auto;display:none;
+      padding:1rem 1.1rem 1.1rem;background:var(--card-bg);
+      border:1px solid var(--border);border-radius:10px;
+      box-shadow:0 10px 44px rgba(0,0,0,.28);
+    }
+    #write.on{display:block}
+    #write-head{display:flex;align-items:baseline;gap:.6rem;margin-bottom:.2rem}
+    #write-head h2{font-size:.95rem;font-weight:700;letter-spacing:.02em}
+    #write-close{margin-left:auto;font:inherit;font-size:1rem;line-height:1;
+      color:var(--muted);background:none;border:none;padding:.1rem .3rem;cursor:pointer}
+    #write-close:hover{color:var(--danger)}
+    #write-model{font-size:.7rem;color:var(--muted)}
+    #write label{display:block;font-size:.7rem;color:var(--muted);margin:.45rem 0 .15rem}
+    #write input,#write textarea,#write select{
+      width:100%;font:inherit;font-size:.82rem;color:var(--fg);
+      background:var(--bg);border:1px solid var(--border);border-radius:6px;
+      padding:.3rem .5rem;
+    }
+    #write input:focus,#write textarea:focus,#write select:focus{
+      outline:none;border-color:var(--accent)}
+    #write textarea{min-height:3.6rem;resize:vertical;
+      font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.76rem}
+    #write .write-row{display:flex;gap:.5rem;align-items:flex-end}
+    #write .write-row > div{flex:1}
+    #write .write-go{margin-top:.6rem;display:flex;align-items:center;gap:.5rem}
+    #write button#write-go{font:inherit;font-size:.76rem;border-radius:6px;
+      padding:.25rem .9rem;cursor:pointer;border:1px solid var(--accent);
+      background:var(--accent);color:#fff}
+    #write .write-hint{font-size:.7rem;color:var(--muted)}
+    #topic-note{font-size:.72rem;line-height:1.5;margin-top:.3rem;min-height:1em;
+      color:var(--muted)}
+    #topic-note.warn{color:var(--danger)}
+    #topic-suggest{display:none;margin-top:.4rem}
+    #topic-suggest.on{display:block}
+    #topic-suggest .sug-head{font-size:.68rem;font-weight:700;color:var(--muted);
+      text-transform:uppercase;letter-spacing:.07em;margin-bottom:.3rem}
+    .sug{font:inherit;font-size:.74rem;color:var(--fg);background:var(--bg);
+      border:1px solid var(--border);border-radius:999px;padding:.1rem .6rem;
+      margin:0 .25rem .25rem 0;cursor:pointer}
+    .sug:hover{color:var(--accent);border-color:var(--accent)}
+    .sug small{color:var(--muted);margin-left:.3rem}
+    #write .write-error{font-size:.72rem;color:var(--danger);margin-left:auto}
+    #jobs{display:none;flex-shrink:0;margin-bottom:.9rem}
+    #jobs.on{display:block}
+    .job{display:flex;align-items:baseline;gap:.5rem;font-size:.8rem;
+      padding:.35rem .8rem;border:1px solid var(--border);border-radius:8px;
+      background:var(--card-bg);margin-bottom:.35rem}
+    .job-state{font-size:.7rem;color:var(--muted)}
+    .job-run{color:var(--accent)}
+    .job-bad{color:var(--danger)}
+
+    /* ── Drafts ──
+       Above the results and visibly not part of them: a draft has not been read
+       by anyone yet, and the one thing this strip must never do is let one be
+       mistaken for a note. Hidden entirely when _drafts/ is empty. */
+    #drafts{display:none;flex-shrink:0;margin-bottom:.9rem;
+      border:1px solid var(--border);border-radius:8px;background:var(--card-bg);
+      max-height:34vh;overflow-y:auto}
+    #drafts.on{display:block}
+    #drafts-head{
+      font-size:.68rem;font-weight:700;color:var(--muted);
+      text-transform:uppercase;letter-spacing:.08em;
+      padding:.5rem .8rem .35rem;
+    }
+    .draft{display:flex;align-items:baseline;gap:.5rem;flex-wrap:wrap;
+      padding:.4rem .8rem;border-top:1px solid var(--border)}
+    .draft a.draft-title{font-size:.88rem;font-weight:700;color:var(--fg);
+      text-decoration:none}
+    .draft a.draft-title:hover{color:var(--accent)}
+    .draft-lang{font-size:.66rem;color:var(--muted);background:var(--chip-bg);
+      border-radius:999px;padding:.05rem .5rem}
+    .draft-state{font-size:.72rem}
+    .draft-ok{color:var(--muted)}
+    .draft-bad{color:var(--danger)}
+    .draft-faults{flex-basis:100%;font-size:.72rem;color:var(--danger);
+      line-height:1.5;margin:.1rem 0 .1rem .2rem}
+    .draft-faults li{margin-left:1rem}
+    .draft-actions{margin-left:auto;display:flex;gap:.3rem;flex-shrink:0}
+    .draft-btn{
+      font:inherit;font-size:.72rem;color:var(--muted);
+      background:none;border:1px solid var(--border);border-radius:6px;
+      padding:.1rem .55rem;cursor:pointer;white-space:nowrap;
+    }
+    .draft-btn:hover{color:var(--accent);border-color:var(--accent)}
+    .draft-btn.armed{color:#fff;background:var(--accent);border-color:var(--accent)}
+    .draft-btn.drop:hover{color:var(--danger);border-color:var(--danger)}
+    .draft-btn.drop.armed{color:#fff;background:var(--danger);border-color:var(--danger)}
 
     .row-actions{
       position:absolute;top:.6rem;right:.5rem;
@@ -171,6 +287,10 @@
       .tree-row.selected .tree-count,
       .tree-row.selected .tree-toggle{color:#17161a}
       .del-btn.armed{color:#17161a}
+      .lang-btn.active{color:#17161a}
+      #write-backdrop{background:rgba(0,0,0,.55)}
+      .draft-btn.armed{color:#17161a}
+      .draft-btn.drop.armed{color:#17161a}
     }
   </style>
 </head>
@@ -178,23 +298,52 @@
 
 <aside id="tree-panel">
   <div id="tree-header">
-    <div id="tree-header-label">目录</div>
-    <input id="tree-filter" type="text" placeholder="筛选分类…" autocomplete="off" spellcheck="false">
+    <div id="tree-header-label" data-i18n="tree.head">目录</div>
+    <input id="tree-filter" type="text" data-i18n-ph="tree.filter" placeholder="筛选分类…" autocomplete="off" spellcheck="false">
   </div>
-  <div id="tree-scroll">
+  <div id="tree-scroll" tabindex="0" role="tree" aria-label="分类目录" data-i18n-title="tree.label">
     <div id="tree-container"></div>
   </div>
 </aside>
 
 <div id="main-panel">
   <div id="main-top">
-    <h1>笔记知识库</h1>
-    <button id="reload-btn" title="重新加载索引">↻ 重载</button>
+    <h1 data-i18n="app.title">笔记知识库</h1>
+    <button id="reload-btn" data-i18n="app.reload" data-i18n-title="app.reloadTitle" title="重新加载索引">↻ 重载</button>
+    <button id="write-btn" data-i18n="app.write" data-i18n-title="app.writeTitle" title="用当前 pipeline 起草一篇笔记">＋ 写一篇</button>
+    <div id="lang-switch" role="group" aria-label="笔记语言"></div>
   </div>
-  <input id="search-input" type="text" placeholder="搜索笔记…" autofocus autocomplete="off" spellcheck="false">
+  <section id="jobs" aria-label="正在写的笔记"></section>
+  <input id="search-input" type="text" data-i18n-ph="app.search" placeholder="搜索笔记…" autofocus autocomplete="off" spellcheck="false">
+  <section id="drafts" aria-label="待处理的草稿"><div id="drafts-head"></div></section>
   <div id="status"></div>
   <ul id="results"></ul>
 </div>
+
+<div id="write-backdrop"></div>
+  <section id="write" role="dialog" aria-modal="true" aria-label="起草一篇笔记">
+    <div id="write-head"><h2 data-i18n="write.head">写一篇笔记</h2><span id="write-model"></span><button id="write-close" data-i18n-title="write.close" title="关闭">✕</button></div>
+    <div class="write-row">
+      <div><label for="write-title" data-i18n="write.topic">主题</label>
+        <input id="write-title" data-i18n-ph="write.topicPh" placeholder="例如 Product Quantization" autocomplete="off"></div>
+      <div style="flex:0 0 7rem"><label for="write-lang" data-i18n="write.lang">语言</label>
+        <select id="write-lang"><option value="en">EN</option><option value="cn">中文</option></select></div>
+    </div>
+    <div id="topic-note"></div>
+    <div id="topic-suggest"></div>
+    <label for="write-cls" data-i18n="write.cls">归类（可空，留空则由 agent 按现有目录树决定）</label>
+    <input id="write-cls" list="cls-list" data-i18n-ph="write.clsPh" placeholder="留空 → agent 归类" autocomplete="off">
+    <datalist id="cls-list"></datalist>
+    <label for="write-src" data-i18n="write.src">起点材料（可空，一行一个：链接、文件路径，或 note:文件名）</label>
+    <textarea id="write-src" spellcheck="false" placeholder="https://arxiv.org/abs/1603.09320&#10;note:ivf-index.html"></textarea>
+    <label for="write-note" data-i18n="write.note">额外交代（可空）</label>
+    <input id="write-note" data-i18n-ph="write.notePh" placeholder="例如 侧重工程实现" autocomplete="off">
+    <div class="write-go">
+      <button id="write-go" data-i18n="write.go">开始写</button>
+      <span class="write-hint" id="write-hint"></span>
+      <span class="write-error" id="write-err"></span>
+    </div>
+  </section>
 
 <script>
 const input     = document.getElementById('search-input');
@@ -202,9 +351,12 @@ const status    = document.getElementById('status');
 const results   = document.getElementById('results');
 const reloadBtn = document.getElementById('reload-btn');
 const treeContainer = document.getElementById('tree-container');
+const langSwitch = document.getElementById('lang-switch');
 
 let timer, totalCount = 0, selectedCls = '', selectedRow = null, armedDelete = null;
+let lang = '';
 const rowByPath = {};
+const T = (k, v) => (window.kbT ? window.kbT(k, v) : k);
 
 // ── Initialization ────────────────────────────────────────────────────────────────────
 
@@ -213,26 +365,371 @@ Promise.all([
   fetch('/api/tree').then(r => r.json()),
 ]).then(([search, tree]) => {
   totalCount = search.count;
-  status.textContent = search.count + ' 篇笔记';
+  status.textContent = T('status.notes', {n: search.count});
+  renderLangSwitch(search.languages || []);
   renderTree(tree, treeContainer, 0);
+  loadDrafts();
+  pollJobs();
 }).catch(() => {
-  status.textContent = '加载失败';
-  treeContainer.textContent = '加载失败';
+  status.textContent = T('app.loadFailed');
+  treeContainer.textContent = T('app.loadFailed');
 });
+
+// ── Writing a note ──────────────────────────────────────────────────────────────
+//
+// The same pipeline as `note_draft.py` on the command line: the server queues
+// the job and this polls it. Seeds are a starting point, not a boundary — the
+// agent researches from there — so the field can be left empty.
+
+const writeBtn = document.getElementById('write-btn');
+const writePanel = document.getElementById('write');
+const jobsEl = document.getElementById('jobs');
+let jobTimer = null;
+
+const writeBackdrop = document.getElementById('write-backdrop');
+
+// What the store keeps mentioning but has never written down. Offered rather
+// than imposed: clicking one fills the topic, and the filing stays the agent's
+// problem.
+function loadSuggestions() {
+  const box = document.getElementById('topic-suggest');
+  fetch('/api/topics?limit=6').then(r => r.json()).then(d => {
+    const rows = [].concat(d.asked || [], d.frequent || [], d.new || []);
+    if (!rows.length) { box.classList.remove('on'); return; }
+    const seen = new Set();
+    box.innerHTML = `<div class="sug-head">${T('topic.suggest')}</div>` +
+      rows.filter(r => !seen.has(r.topic.toLowerCase()) && seen.add(r.topic.toLowerCase()))
+          .slice(0, 12)
+          .map(r => `<button type="button" class="sug" data-topic="${esc(r.topic)}">${esc(r.topic)}
+             <small>${r.kind === 'asked' ? T('topic.asked')
+                    : r.kind === 'new' ? T('topic.new')
+                    : T('topic.frequent', {n: r.count})}</small></button>`).join('');
+    box.querySelectorAll('.sug').forEach(b => b.addEventListener('click', () => {
+      document.getElementById('write-title').value = b.dataset.topic;
+      checkTopic();
+      document.getElementById('write-title').focus();
+    }));
+    box.classList.add('on');
+  }).catch(() => {});
+}
+
+function openWrite() {
+  writePanel.classList.add('on');
+  writeBackdrop.classList.add('on');
+  writeBtn.classList.add('on');
+  fillClassifications();
+  loadSuggestions();
+  fetch('/api/draft').then(r => r.json()).then(d => {
+    document.getElementById('write-model').textContent = d.enabled ? d.model : T('write.noLLM');
+  }).catch(() => {});
+  document.getElementById('write-title').focus();
+}
+function closeWrite() {
+  writePanel.classList.remove('on');
+  writeBackdrop.classList.remove('on');
+  writeBtn.classList.remove('on');
+  writeBtn.focus();
+}
+writeBtn.addEventListener('click', () =>
+  writePanel.classList.contains('on') ? closeWrite() : openWrite());
+document.getElementById('write-close').addEventListener('click', closeWrite);
+writeBackdrop.addEventListener('click', closeWrite);
+// Esc closes the dialog before anything else acts on it — the delete-arming and
+// comment handlers also listen for Esc, and a modal owns the key while it is up.
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && writePanel.classList.contains('on')) {
+    e.stopPropagation();
+    closeWrite();
+  }
+}, true);
+
+// The tree already knows every path in use; offering them stops a new note
+// landing under a near-miss of an existing branch.
+function fillClassifications() {
+  fetch('/api/tree').then(r => r.json()).then(tree => {
+    const paths = [];
+    (function walk(node) {
+      (node.children || []).forEach(child => { paths.push(child.path); walk(child); });
+    })(tree);
+    document.getElementById('cls-list').innerHTML =
+      paths.sort().map(p => `<option value="${esc(p)}">`).join('');
+  }).catch(() => {});
+}
+
+// Ask the store what this topic would run into, before ten minutes of an agent
+// are spent finding out. Debounced: it is one stat per keystroke otherwise.
+let topicTimer = null;
+function checkTopic() {
+  const box = document.getElementById('topic-note');
+  const title = document.getElementById('write-title').value.trim();
+  const lang = document.getElementById('write-lang').value;
+  if (!title) { box.textContent = ''; box.classList.remove('warn'); return; }
+  fetch(`/api/topic?title=${encodeURIComponent(title)}&lang=${lang}`)
+    .then(r => r.json()).then(d => {
+      const base = (d.file || '').replace(/-(en|cn)\.html$/, '');
+      let text = '', warn = false;
+      if (d.clash === 'same') { text = T('topic.same', {f: d.file}); warn = true; }
+      else if (d.clash === 'unsuffixed') { text = T('topic.unsuffixed', {b: base}); warn = true; }
+      else if (d.otherHalf) text = T('topic.otherHalf', {f: base + (lang === 'en' ? '-cn' : '-en') + '.html'});
+      else if (d.draft) text = T('topic.draft', {f: d.file});
+      box.textContent = text;
+      box.classList.toggle('warn', warn);
+    }).catch(() => {});
+}
+['write-title', 'write-lang'].forEach(id =>
+  document.getElementById(id).addEventListener('input', () => {
+    clearTimeout(topicTimer);
+    topicTimer = setTimeout(checkTopic, 250);
+  }));
+document.getElementById('write-lang').addEventListener('change', checkTopic);
+
+document.getElementById('write-go').addEventListener('click', async () => {
+  const err = document.getElementById('write-err');
+  const hint = document.getElementById('write-hint');
+  err.textContent = '';
+  const body = {
+    title: document.getElementById('write-title').value.trim(),
+    classification: document.getElementById('write-cls').value.trim(),
+    lang: document.getElementById('write-lang').value,
+    sources: document.getElementById('write-src').value.split('\n')
+             .map(s => s.trim()).filter(Boolean),
+    note: document.getElementById('write-note').value.trim(),
+  };
+  if (!body.title) { err.textContent = T('write.needTopic'); return; }
+  hint.textContent = T('write.queued');
+  const res = await fetch('/api/draft', {method: 'POST',
+    headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)})
+    .then(r => r.json()).catch(() => ({}));
+  if (!res.ok) { hint.textContent = ''; err.textContent = res.error || T('write.failed'); return; }
+  hint.textContent = '';
+  document.getElementById('write-title').value = '';
+  document.getElementById('topic-note').textContent = '';
+  document.getElementById('write-src').value = '';
+  document.getElementById('write-note').value = '';
+  closeWrite();
+  pollJobs();
+});
+
+const JOB_LABEL = () => ({queued: T('job.queued'), running: T('job.running'),
+                          done: T('job.done'), refused: T('job.refused'), failed: T('job.failed')});
+
+async function pollJobs() {
+  let data;
+  try { data = await fetch('/api/draft').then(r => r.json()); } catch (e) { return; }
+  const live = (data.jobs || []).filter(j => j.state !== 'done' || fresh(j));
+  jobsEl.innerHTML = live.map(j => {
+    const bad = j.state === 'failed' || j.state === 'refused';
+    const cls = j.state === 'running' || j.state === 'queued' ? 'job-run' : (bad ? 'job-bad' : '');
+    const detail = bad ? esc(j.detail || '').slice(0, 160)
+                 : (j.faults && j.faults.length ? T('drafts.problems', {n: j.faults.length}) : '');
+    return `<div class="job"><strong>${esc(j.title)}</strong>
+      <span class="job-state ${cls}">${JOB_LABEL()[j.state] || j.state}${
+        j.sources ? T('job.seeds', {n: j.sources}) : ''}${detail ? ` · ${detail}` : ''}</span></div>`;
+  }).join('');
+  jobsEl.classList.toggle('on', live.length > 0);
+
+  const busy = (data.jobs || []).some(j => j.state === 'queued' || j.state === 'running');
+  // Only while something is running: a page left open should not poll all day.
+  clearTimeout(jobTimer);
+  if (busy) jobTimer = setTimeout(pollJobs, 4000);
+  else loadDrafts();
+}
+
+// A finished job stays on screen for a minute so the outcome is not missed.
+function fresh(job) {
+  if (!job.finished) return false;
+  return Date.now() - new Date(job.finished).getTime() < 60000;
+}
+
+// ── Drafts ──────────────────────────────────────────────────────────────────────
+//
+// _drafts/ is served but not indexed, so a draft never appears in the results or
+// the tree. It still has to be *findable*, or it sits there forgotten — hence
+// this strip. Every row carries the verdict note_check gives it, because the
+// point of the parking area is that nothing reaches the store unread, and a
+// draft that fails the gate should say so before you open it.
+
+const draftsEl = document.getElementById('drafts');
+const draftsHead = document.getElementById('drafts-head');
+let armedDraft = null;
+
+function disarmDraft() {
+  if (!armedDraft) return;
+  armedDraft.el.classList.remove('armed');
+  armedDraft.el.textContent = armedDraft.label;
+  armedDraft = null;
+}
+document.addEventListener('click', disarmDraft);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') disarmDraft(); });
+
+// 丢弃 arms on the first click and acts on the second, the way the delete button
+// in a result row does: it throws away an hour of an agent's research and there
+// is no getting it back. 收进笔记库 does not — moving a file into the store is
+// undone by deleting it from the store, so a confirm there is a click tax on the
+// action you take every time.
+function armed(btn, label, confirmLabel, act) {
+  btn.addEventListener('click', async e => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!armedDraft || armedDraft.el !== btn) {
+      disarmDraft();
+      armedDraft = {el: btn, label};
+      btn.classList.add('armed');
+      btn.textContent = confirmLabel;
+      return;
+    }
+    disarmDraft();
+    await run(btn, act);
+  });
+}
+
+async function run(btn, act) {
+  btn.disabled = true;
+  const problem = await act();
+  if (problem) { btn.disabled = false; btn.textContent = problem; }
+}
+
+async function loadDrafts() {
+  let data;
+  try {
+    data = await fetch('/api/drafts').then(r => r.json());
+  } catch (err) { return; }
+  const drafts = data.drafts || [];
+  draftsEl.innerHTML = '';
+  draftsEl.appendChild(draftsHead);
+  if (!drafts.length) { draftsEl.classList.remove('on'); return; }
+
+  draftsHead.textContent = T('drafts.head', {n: drafts.length});
+  drafts.forEach(d => {
+    const row = document.createElement('div');
+    row.className = 'draft';
+    const faults = d.errors.concat(
+      d.clash === 'unsuffixed' ? [T('topic.unsuffixed', {b: d.filename.replace(/-(en|cn)\.html$/, '')})]
+      : d.collides ? [T('drafts.collides')] : []);
+    row.innerHTML = `
+      <a class="draft-title" href="${d.url}" target="_blank">${esc(d.title)}</a>
+      ${d.langLabel ? `<span class="draft-lang">${esc(d.langLabel)}</span>` : ''}
+      <span class="draft-state ${faults.length ? 'draft-bad' : 'draft-ok'}">${
+        faults.length ? T('drafts.problems', {n: faults.length}) : T('drafts.clean')}${
+        d.sources ? T('drafts.sources', {n: d.sources}) : T('drafts.noSources')}${
+        d.newBranch ? T('drafts.newBranch', {p: esc(d.newBranch)}) : ''}</span>
+      ${faults.length ? `<ul class="draft-faults">${
+        faults.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}
+      <span class="draft-actions"></span>`;
+    const actions = row.querySelector('.draft-actions');
+
+    const accept = document.createElement('button');
+    accept.className = 'draft-btn';
+    accept.textContent = T('drafts.accept');
+    accept.title = faults.length ? T('drafts.acceptBad') : T('drafts.acceptTitle');
+    accept.addEventListener('click', async e => {
+      e.preventDefault();
+      e.stopPropagation();
+      disarmDraft();
+      await run(accept, async () => {
+        const res = await fetch('/api/drafts/' + encodeURIComponent(d.filename),
+                                {method: 'POST'}).then(r => r.json()).catch(() => ({}));
+        if (!res.ok) return res.error || T('drafts.failed');
+        totalCount = res.count;
+        status.textContent = T('status.notes', {n: res.count});
+        await Promise.all([loadDrafts(), refreshTree()]);
+        doSearch();
+        return '';
+      });
+    });
+    actions.appendChild(accept);
+
+    const drop = document.createElement('button');
+    drop.className = 'draft-btn drop';
+    drop.textContent = T('drafts.drop');
+    armed(drop, T('drafts.drop'), T('drafts.dropConfirm'), async () => {
+      const res = await fetch('/api/drafts/' + encodeURIComponent(d.filename),
+                              {method: 'DELETE'}).then(r => r.json()).catch(() => ({}));
+      if (!res.ok) return res.error || T('drafts.failed');
+      await loadDrafts();
+      return '';
+    });
+    actions.appendChild(drop);
+
+    draftsEl.appendChild(row);
+  });
+  draftsEl.classList.add('on');
+}
+
+function refreshTree() {
+  return fetch('/api/tree').then(r => r.json()).then(tree => {
+    treeContainer.innerHTML = '';
+    for (const k in rowByPath) delete rowByPath[k];
+    renderTree(tree, treeContainer, 0);
+  });
+}
+
+// ── Note language ───────────────────────────────────────────────────────────────
+//
+// The language is chosen once, for the knowledge base, rather than offered as a
+// pair of links on every bilingual row. Every note link then resolves to that
+// language where the note has a version in it, and to whatever the note does
+// have where it doesn't — a note in one language only is never hidden by a
+// preference for another. The choice is shared with the switcher injected into
+// a note page (same origin, same key), so switching language while reading is
+// also how you set it.
+
+function renderLangSwitch(languages) {
+  langSwitch.innerHTML = '';
+  langSwitch.classList.remove('on');
+  if (languages.length < 2) { lang = ''; return; }  // nothing to switch between
+
+  const codes = languages.map(l => l.code);
+  let stored = '';
+  try { stored = localStorage.getItem('kb-lang') || ''; } catch (e) {}
+  lang = codes.includes(stored) ? stored : codes[0];
+  // Write back what was resolved, so the chip and the interface can never
+  // disagree: the switch defaults to the first language the store has, while
+  // i18n reads the stored key, and on a fresh browser that showed EN active
+  // over a 中文 interface.
+  try { localStorage.setItem('kb-lang', lang); } catch (e) {}
+  if (window.kbApplyI18n) window.kbApplyI18n();
+
+  languages.forEach(l => {
+    const btn = document.createElement('button');
+    btn.className = 'lang-btn' + (l.code === lang ? ' active' : '');
+    btn.dataset.lang = l.code;
+    btn.textContent = l.label;
+    btn.title = `${l.count} · ${l.label}`;
+    btn.setAttribute('aria-pressed', l.code === lang ? 'true' : 'false');
+    btn.addEventListener('click', () => setLang(l.code));
+    langSwitch.appendChild(btn);
+  });
+  langSwitch.classList.add('on');
+}
+
+function setLang(code) {
+  if (code === lang) return;
+  lang = code;
+  try { localStorage.setItem('kb-lang', code); } catch (e) {}
+  // The switch picks the note language and the interface language together.
+  if (window.kbApplyI18n) window.kbApplyI18n();
+  langSwitch.querySelectorAll('.lang-btn').forEach(b => {
+    const on = b.dataset.lang === code;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+  doSearch();
+  loadDrafts();
+  pollJobs();
+}
 
 // ── Reload ──────────────────────────────────────────────────────────────────────
 
 reloadBtn.addEventListener('click', () => {
-  reloadBtn.textContent = '↻ …';
+  reloadBtn.textContent = T('app.reloadBusy');
   fetch('/api/reload').then(r => r.json()).then(d => {
     totalCount = d.count;
-    status.textContent = d.count + ' 篇笔记（已重载）';
-    reloadBtn.textContent = '↻ 重载';
-    return fetch('/api/tree').then(r => r.json());
-  }).then(tree => {
-    treeContainer.innerHTML = '';
-    for (const k in rowByPath) delete rowByPath[k];
-    renderTree(tree, treeContainer, 0);
+    status.textContent = T('status.reloaded', {n: d.count});
+    reloadBtn.textContent = T('app.reload');
+    renderLangSwitch(d.languages || []);
+    loadDrafts();
+    return refreshTree();
   });
 });
 
@@ -241,9 +738,8 @@ reloadBtn.addEventListener('click', () => {
 function renderTree(node, container, depth) {
   // Special handling for the root node: display it as "全部笔记"
   if (depth === 0) {
-    const allRow = makeRow('全部笔记', '', node.count, container, depth);
-    allRow.classList.add('selected');
-    selectedRow = allRow;
+    const allRow = makeRow(T('tree.all'), '', node.count, container, depth);
+    selectRow(allRow, {search: false});
   }
 
   (node.children || []).forEach(child => {
@@ -257,14 +753,15 @@ function renderTree(node, container, depth) {
     if (hasChildren) {
       const childrenEl = document.createElement('div');
       childrenEl.className = 'tree-children';
+      childrenEl.setAttribute('role', 'group');
       nodeEl.appendChild(childrenEl);
 
       const toggle = row.querySelector('.tree-toggle');
       toggle.textContent = '▸';
+      row.setAttribute('aria-expanded', 'false');
       toggle.addEventListener('click', e => {
         e.stopPropagation();
-        const open = childrenEl.classList.toggle('open');
-        toggle.textContent = open ? '▾' : '▸';
+        setOpen(row, !isOpen(row));
       });
 
       renderTree(child, childrenEl, depth + 1);
@@ -276,6 +773,8 @@ function makeRow(name, path, count, container, depth) {
   const row = document.createElement('div');
   row.className = 'tree-row';
   row.style.paddingLeft = (8 + depth * 12) + 'px';
+  row.dataset.path = path || '';
+  row.setAttribute('role', 'treeitem');
 
   const hasChildren = false; // toggle added separately if needed
 
@@ -299,45 +798,134 @@ function makeRow(name, path, count, container, depth) {
 
   if (path) rowByPath[path] = row;
 
-  row.addEventListener('click', () => {
-    if (selectedRow) selectedRow.classList.remove('selected');
-    row.classList.add('selected');
-    selectedRow = row;
-    selectedCls = path;
-    doSearch();
-  });
+  row.addEventListener('click', () => selectRow(row));
 
   return row;
 }
 
-function expandToRow(row) {
-  let node = row.parentElement; // .tree-node
-  while (node) {
-    const parent = node.parentElement;
-    if (parent && parent.classList.contains('tree-children')) {
-      parent.classList.add('open');
-      const parentNode = parent.parentElement; // .tree-node
-      if (parentNode) {
-        const toggle = parentNode.querySelector(':scope > .tree-row .tree-toggle');
-        if (toggle && toggle.textContent) toggle.textContent = '▾';
-      }
-      node = parentNode;
-    } else {
+// ── Tree selection and keyboard navigation ──────────────────────────────────────────────
+
+// One place that moves the selection, so a click and an arrow key do the same
+// thing. The search is debounced because holding ArrowDown would otherwise
+// fire one request per row passed over.
+function selectRow(row, {search = true} = {}) {
+  if (!row) return;
+  if (selectedRow) {
+    selectedRow.classList.remove('selected');
+    selectedRow.setAttribute('aria-selected', 'false');
+  }
+  row.classList.add('selected');
+  row.setAttribute('aria-selected', 'true');
+  selectedRow = row;
+  selectedCls = row.dataset.path || '';
+  row.scrollIntoView({block: 'nearest'});
+  if (search) {
+    clearTimeout(timer);
+    timer = setTimeout(doSearch, 120);
+  }
+}
+
+function rowNode(row)     { const p = row.parentElement; return p && p.classList.contains('tree-node') ? p : null; }
+function rowChildren(row) { const n = rowNode(row); return n ? n.querySelector(':scope > .tree-children') : null; }
+function isOpen(row)      { const c = rowChildren(row); return !!c && c.classList.contains('open'); }
+
+function setOpen(row, open) {
+  const c = rowChildren(row);
+  if (!c) return false;
+  c.classList.toggle('open', open);
+  row.setAttribute('aria-expanded', open ? 'true' : 'false');
+  const t = row.querySelector('.tree-toggle');
+  if (t && t.textContent) t.textContent = open ? '▾' : '▸';
+  return true;
+}
+
+function parentRow(row) {
+  const n = rowNode(row);
+  const kids = n && n.parentElement;
+  if (!kids || !kids.classList.contains('tree-children')) return null;
+  const pn = kids.parentElement;
+  return pn ? pn.querySelector(':scope > .tree-row') : null;
+}
+
+// Rows the user can actually see: a closed branch and a row filtered out by
+// the 筛选 box are both display:none, and both leave offsetParent null.
+function visibleRows() {
+  return Array.from(treeContainer.querySelectorAll('.tree-row'))
+              .filter(r => r.offsetParent !== null);
+}
+
+const treeScroll = document.getElementById('tree-scroll');
+
+treeScroll.addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const rows = visibleRows();
+  if (!rows.length) return;
+
+  // If the selected row is hidden inside a branch that was collapsed, treat
+  // its nearest visible ancestor as the cursor rather than jumping to the top.
+  let cur = selectedRow && rows.includes(selectedRow) ? selectedRow : null;
+  if (!cur && selectedRow) {
+    let p = parentRow(selectedRow);
+    while (p && p.offsetParent === null) p = parentRow(p);
+    cur = p;
+  }
+  const i = cur ? rows.indexOf(cur) : -1;
+
+  switch (e.key) {
+    case 'ArrowDown':
+      e.preventDefault();
+      selectRow(i < 0 ? rows[0] : rows[Math.min(i + 1, rows.length - 1)]);
       break;
-    }
+    case 'ArrowUp':
+      e.preventDefault();
+      selectRow(i <= 0 ? rows[0] : rows[i - 1]);
+      break;
+    case 'ArrowRight':
+      e.preventDefault();
+      if (!cur) { selectRow(rows[0]); break; }
+      if (rowChildren(cur) && !isOpen(cur)) {
+        setOpen(cur, true);                     // closed branch: open it
+      } else {
+        const kids = rowChildren(cur);          // already open: step into it
+        const first = kids && kids.querySelector(':scope > .tree-node > .tree-row');
+        if (first) selectRow(first);
+      }
+      break;
+    case 'ArrowLeft':
+      e.preventDefault();
+      if (!cur) break;
+      if (isOpen(cur)) setOpen(cur, false);     // open branch: close it
+      else selectRow(parentRow(cur));           // otherwise: go up a level
+      break;
+    case 'Home':
+      e.preventDefault(); selectRow(rows[0]); break;
+    case 'End':
+      e.preventDefault(); selectRow(rows[rows.length - 1]); break;
+    case 'Enter':
+    case ' ':
+      e.preventDefault();
+      if (cur) { if (!setOpen(cur, !isOpen(cur))) selectRow(cur); }
+      break;
+    default:
+      // Clicking a row focuses the panel, so a printable key typed next would
+      // otherwise vanish. Hand it to the search box instead.
+      if (e.key.length === 1) { input.focus(); }
+  }
+});
+
+function expandToRow(row) {
+  let p = parentRow(row);
+  while (p) {
+    setOpen(p, true);
+    p = parentRow(p);
   }
 }
 
 function selectByPath(path) {
   const row = rowByPath[path];
   if (!row) return;
-  if (selectedRow) selectedRow.classList.remove('selected');
-  row.classList.add('selected');
-  selectedRow = row;
-  selectedCls = path;
   expandToRow(row);
-  row.scrollIntoView({block: 'nearest', behavior: 'smooth'});
-  doSearch();
+  selectRow(row);
 }
 
 // ── Directory tree filter ────────────────────────────────────────────────────────────────
@@ -346,6 +934,17 @@ const treeFilter = document.getElementById('tree-filter');
 treeFilter.addEventListener('input', () => {
   const q = treeFilter.value.trim().toLowerCase();
   filterTree(treeContainer, q);
+});
+
+// Typing a filter and then pressing ↓ should walk what the filter left behind,
+// the way it does in any other filter box.
+treeFilter.addEventListener('keydown', e => {
+  if (e.key !== 'ArrowDown' && e.key !== 'Enter') return;
+  const rows = visibleRows();
+  if (!rows.length) return;
+  e.preventDefault();
+  treeScroll.focus();
+  selectRow(selectedRow && rows.includes(selectedRow) ? selectedRow : rows[0]);
 });
 
 function filterTree(container, q) {
@@ -416,7 +1015,7 @@ function disarmDelete() {
   if (!armedDelete) return;
   armedDelete.classList.remove('armed');
   armedDelete.textContent = '✕';
-  armedDelete.title = '删除笔记';
+  armedDelete.title = T('note.delete');
   armedDelete = null;
 }
 
@@ -434,34 +1033,28 @@ async function doSearch() {
   let url = '/api/search?limit=' + RESULT_LIMIT;
   if (q) url += '&q=' + encodeURIComponent(q);
   if (selectedCls) url += '&cls=' + encodeURIComponent(selectedCls);
+  if (lang) url += '&lang=' + encodeURIComponent(lang);
 
   const data = await fetch(url).then(r => r.json());
   const tokens = q ? (q.toLowerCase().match(/[\w一-鿿぀-ヿ＀-￯]+/g) || []) : [];
 
   if (data.total === 0) {
-    status.textContent = q ? '无结果' : '此分类下无笔记';
+    status.textContent = q ? T('status.none') : T('status.emptyCat');
     results.innerHTML = '';
     return;
   }
 
   const label = selectedCls
-    ? `${data.total} 篇` + (q ? ` · 搜索"${q}"` : '')
-    : (q ? `${data.total} 条结果` : `${data.count} 篇笔记`);
-  status.textContent = label + (data.total > RESULT_LIMIT ? `（显示前 ${RESULT_LIMIT} 条）` : '');
+    ? T('status.inCategory', {n: data.total}) + (q ? T('status.searchFor', {q}) : '')
+    : (q ? T('status.results', {n: data.total}) : T('status.notes', {n: data.count}));
+  status.textContent = label + (data.total > RESULT_LIMIT ? T('status.capped', {n: RESULT_LIMIT}) : '');
 
   results.innerHTML = data.results.map(e => {
-    const langLinks = e.langs
-      ? Object.entries(e.langs)
-          .filter(([, p]) => p !== e.path)
-          .map(([l, p]) => `<a class="lang-link" href="${p}">${esc(l)}</a>`)
-          .join('')
-      : '';
     return `
     <li data-path="${e.path}">
       <a href="${e.path}" target="_blank">${highlight(e.title, tokens)}</a>
-      ${langLinks ? `<span class="lang-links">${langLinks}</span>` : ''}
       <span class="row-actions">
-        <button class="del-btn" title="删除笔记">✕</button>
+        <button class="del-btn" title="${T('note.delete')}">✕</button>
       </span>
       ${e.crumb.length ? `<div class="crumb">${e.crumb.map((seg, i) =>
         `<span class="crumb-link" data-cls="${esc(e.crumb.slice(0,i+1).join('/'))}">${esc(seg)}</span>`
@@ -488,8 +1081,8 @@ async function doSearch() {
         disarmDelete();
         armedDelete = btn;
         btn.classList.add('armed');
-        btn.textContent = '删除？';
-        btn.title = '再次点击删除，按 Esc 取消';
+        btn.textContent = T('note.deleteArm');
+        btn.title = T('note.deleteAgain');
         return;
       }
       disarmDelete();
@@ -505,13 +1098,15 @@ async function doSearch() {
       }
       if (!data.ok) {
         btn.classList.add('failed');
-        btn.textContent = '删除失败';
+        btn.textContent = T('note.deleteFailed');
         btn.title = data.error || '未知错误';
         return;
       }
       li.remove();
       totalCount = data.count;
-      status.textContent = status.textContent.replace(/\d+ 篇笔记/, data.count + ' 篇笔记');
+      status.textContent = T('status.notes', {n: data.count});
+      // Deleting one half of a bilingual pair can retire a language outright.
+      renderLangSwitch(data.languages || []);
       // Refresh tree counts
       fetch('/api/tree').then(r => r.json()).then(tree => {
         treeContainer.innerHTML = '';

@@ -106,6 +106,18 @@ th, td {
   vertical-align: top;
 }
 th { background: var(--header-bg); font-weight: 700; }
+/* A table title belongs above the table it names — that is where a book prints
+   it and where `<caption>` renders by default. It reads as an annotation like a
+   figure's caption, so it borrows that convention, minus the italic: a title
+   carrying a number ("表 3-0-1") is a label, not a remark. */
+caption {
+  caption-side: top;
+  margin-bottom: .4em;
+  font-size: .84rem;
+  color: var(--muted);
+  text-align: center;
+  text-wrap: pretty;
+}
 
 img { max-width: 100%; height: auto; display: block; margin: 1.2rem auto; border-radius: 4px; }
 

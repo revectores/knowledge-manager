@@ -74,6 +74,11 @@ def build_index(store: Path) -> list[dict]:
     are grouped into one entry with a "langs" map, e.g. "transformer-en.html"
     and "transformer-cn.html" become a single entry whose title, body and path
     come from the preferred language.
+
+    The entry's top-level title/body/path/crumb are that preferred language's,
+    and "variants" keeps every language's own copy of them, so the same entry
+    can be presented in whichever language the reader asked for and searched in
+    all of them at once.
     """
     index: list[dict] = []
     by_base: dict[str, dict] = {}
@@ -82,22 +87,42 @@ def build_index(store: Path) -> list[dict]:
         base, lang = split_lang_suffix(path.stem)
         url = URL_PREFIX + path.name
         title, body, crumb, outlinks = read_note(path)
+        variant = {"title": title, "path": url, "body": body, "crumb": crumb}
 
         entry = by_base.get(base) if lang is not None else None
         if entry is None:
-            entry = {"title": title, "path": url, "body": body, "crumb": crumb}
+            entry = dict(variant)
             if outlinks:
                 entry["outlinks"] = outlinks
             if lang is not None:
                 entry["langs"] = {lang: url}
+                entry["variants"] = {lang: variant}
                 by_base[base] = entry
             index.append(entry)
             continue
 
         entry["langs"][lang] = url
+        entry["variants"][lang] = variant
         if outlinks:
             entry["outlinks"] = list(dict.fromkeys(entry.get("outlinks", []) + outlinks))
         if lang == pick_default_lang(entry["langs"]):
-            entry["title"], entry["body"], entry["path"], entry["crumb"] = title, body, url, crumb
+            entry.update(variant)
 
     return index
+
+
+def entry_variants(entry: dict) -> list[dict]:
+    """Every language's copy of an entry — just the entry itself when it is a
+    single-language note."""
+    return list(entry["variants"].values()) if entry.get("variants") else [entry]
+
+
+def entry_in_lang(entry: dict, lang: str) -> dict:
+    """Present an entry in `lang`: that language's variant if the note has one,
+    otherwise the entry as filed (its preferred language). A note that exists in
+    one language only is never hidden by a preference for another."""
+    if lang:
+        variant = (entry.get("variants") or {}).get(lang)
+        if variant:
+            return variant
+    return entry
